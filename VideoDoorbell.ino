@@ -61,8 +61,8 @@ struct DoorbellSwitch : Service::Switch
     
     DoorbellSwitch() : Service::Switch()
     {
-        // Default is false (bell is turned off) and we store current value in NVS.
-        Switch = new Characteristic::On(false, true);
+        // Default is true (bell is turned on) and we store current value in NVS.
+        Switch = new Characteristic::On(true, true);
         // Get current states.
         SoundEnabled = Switch->getVal();
     }
@@ -117,7 +117,7 @@ void IRAM_ATTR RingInterrupt()
         if ((CurrentMillis - LastMillis) >= BELL_BUTTON_SIGNAL_DURATION)
             // It is guaranteed that the task handle is valid because we attached interrupts
             // after task created and started.
-            xTaskNotify(DoorbellSignalTaskHandle, 0, eNoAction);
+            xTaskNotifyFromISR(DoorbellSignalTaskHandle, 0, eNoAction, NULL);
     }
 }
 
@@ -135,7 +135,7 @@ void DoorbellSignalTask(void* pvParameters)
 
         // Ring detected. Try to send MQTT message to notify HomeSpan about ring.
         // Make sure we are connected to Wi-Fi network.
-        if (WiFi.status() != WL_CONNECTED)
+        if (WiFi.status() == WL_CONNECTED)
         {
             // Connect to MQTT broker.
             if (MqttClient.connect(MQTT_DOORBELL_CLIENT_ID, MQTT_USER_NAME, MQTT_PASSWORD))
@@ -218,7 +218,7 @@ void setup()
     new DoorbellSwitch();
 
     // Create and start doorbell signal processing task.
-    xTaskCreate(DoorbellSignalTask, "Doorbell Signal Task", 1024, nullptr,
+    xTaskCreate(DoorbellSignalTask, "Doorbell Signal Task", 4096, nullptr,
         tskIDLE_PRIORITY, &DoorbellSignalTaskHandle);
     
     // Attached the interrupt to the ring signal pin.

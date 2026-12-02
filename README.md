@@ -97,7 +97,7 @@ Scroll down to the *Camera* section and find the *mqtt* section. Modify it as sh
 ```
 "mqtt": {
       "doorbellTopic": "doorcam/bell",
-      "doorbellMessage": "RING",
+      "doorbellMessage": "RING"
 },
 ```
 
