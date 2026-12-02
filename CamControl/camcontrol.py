@@ -25,6 +25,7 @@ import settings
 
 from mqtt import connect_mqtt, publish_message, stop_mqtt
 
+
 class CameraHandler:
     """
     Manages a single camera connection using asyncio.

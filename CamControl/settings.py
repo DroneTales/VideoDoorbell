@@ -47,9 +47,9 @@ MQTT_PASSWORD = "mqtt_password"
 # It should be unique on the network to avoid session conflicts.
 MQTT_CLIENT_ID = "DroneTales Camera Control"
 
-# Minimual delay for MQTT reconnect
+# Minimal delay for MQTT reconnect
 MQTT_RECONNECT_MIN = 1
-# Maximum delay for reconned
+# Maximum delay for reconnect
 MQTT_RECONNECT_MAX = 30
 
 # Keep alive interval
