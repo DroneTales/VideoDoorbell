@@ -16,6 +16,11 @@
 # Each camera in the DEVICES list can override this with its own "port" field.
 DEVICE_PORT = 3201
 
+# Maximum time in seconds to wait for the next line from a camera. The cameras
+# send data continuously, so a longer silence means the camera is gone (power
+# lost, cable pulled) even though the TCP connection still looks established.
+READ_TIMEOUT = 60
+
 # The exact string that the camera sends to indicate a motion detection  event.
 # The application scans every complete line (terminated by 0x0A) for this text.
 EVENT_MOTION_DETECT = "EVENT: MOTION detect."
@@ -41,6 +46,14 @@ MQTT_PASSWORD = "mqtt_password"
 # Unique client identifier sent to the broker.
 # It should be unique on the network to avoid session conflicts.
 MQTT_CLIENT_ID = "DroneTales Camera Control"
+
+# Minimual delay for MQTT reconnect
+MQTT_RECONNECT_MIN = 1
+# Maximum delay for reconned
+MQTT_RECONNECT_MAX = 30
+
+# Keep alive interval
+MQTT_KEEPALIVE = 60
 
 
 # =============================================================================

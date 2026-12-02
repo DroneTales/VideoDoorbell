@@ -29,7 +29,8 @@ mqttClient.username_pw_set(settings.MQTT_USER_NAME, settings.MQTT_PASSWORD)
 
 # Enable automatic reconnection when the connection is lost.
 # The client will wait between 1 and 30 seconds before retrying.
-mqttClient.reconnect_delay_set(min_delay = 1, max_delay = 30)
+mqttClient.reconnect_delay_set(min_delay = settings.MQTT_RECONNECT_MIN,
+                               max_delay = settings.MQTT_RECONNECT_MAX)
 
 
 # =============================================================================
@@ -41,22 +42,18 @@ mqttClient.reconnect_delay_set(min_delay = 1, max_delay = 30)
 
 def connect_mqtt():
     """
-    Establish a connection to the MQTT broker and start the background network loop.
+    Start the background network loop and let it establish the connection.
 
-    This function connects to the broker using the server, port, and keepalive
-    interval defined in settings.py. After a successful connection, the loop_start()
-    method runs a background thread that handles automatic reconnection and keeps
-    the connection alive.
-
-    If the initial connection attempt fails, the background thread will retry
-    automatically if the broker becomes reachable later.
+    connect_async() only stores the broker address: it performs no network I/O
+    and never raises when the broker is unreachable. The network thread started
+    by loop_start() makes the first connection attempt and then keeps retrying
+    it with the delays configured by reconnect_delay_set(), so the service comes
+    up on its own as soon as the broker becomes reachable.
     """
 
-    try:
-        mqttClient.connect(settings.MQTT_SERVER, settings.MQTT_PORT, keepalive = 60)
-        mqttClient.loop_start()
-    except Exception:
-        pass
+    mqttClient.connect_async(settings.MQTT_SERVER, settings.MQTT_PORT,
+                             keepalive = settings.MQTT_KEEPALIVE)
+    mqttClient.loop_start()
 
 
 def publish_message(topic, payload):
@@ -79,7 +76,7 @@ def publish_message(topic, payload):
         return False
 
     # QoS 0 → message is not queued, sent immediately or lost
-    mqttClient.publish(topic, payload, qos=0)
+    mqttClient.publish(topic, payload, qos = 0)
     return True
 
 

@@ -25,7 +25,6 @@ import settings
 
 from mqtt import connect_mqtt, publish_message, stop_mqtt
 
-
 class CameraHandler:
     """
     Manages a single camera connection using asyncio.
@@ -184,8 +183,8 @@ class CameraHandler:
         """
         Main loop for a single camera.
 
-        Connects, reads lines indefinitely (no timeout), and reconnects
-        after any failure.
+        Connects, reads lines until the camera stays silent for READ_TIMEOUT
+        seconds or the connection drops, then reconnects after any failure.
         """
 
         reconnect_delay = settings.RECONNECT_TIMEOUT / 1000.0
@@ -198,7 +197,13 @@ class CameraHandler:
                 # newline arrives or the connection drops.
                 while True:
                     try:
-                        line_bytes = await reader.readline()
+                        line_bytes = await asyncio.wait_for(
+                            reader.readline(), timeout = settings.READ_TIMEOUT
+                        )
+                    except asyncio.TimeoutError:
+                        # Silence for READ_TIMEOUT seconds: the camera is gone.
+                        # Break out so the connection is closed and re-opened.
+                        break
                     except Exception:
                         break
 
@@ -206,7 +211,7 @@ class CameraHandler:
                         break
 
                     # Decode the line (strip CR, LF)
-                    line = line_bytes.decode(errors='replace').rstrip('\n\r')
+                    line = line_bytes.decode(errors = 'replace').rstrip('\n\r')
 
                     # Only react to exact event strings
                     if line == settings.EVENT_MOTION_DETECT or line == settings.EVENT_SOUND_DETECT:
@@ -249,7 +254,7 @@ async def main_async():
 
     for task in tasks:
         task.cancel()
-    await asyncio.gather(*tasks, return_exceptions=True)
+    await asyncio.gather(*tasks, return_exceptions = True)
     stop_mqtt()
 
 

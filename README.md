@@ -1,6 +1,6 @@
 # Video Doorbell for Apple Home
 
-Here you will find the firmware for a smart video doorbell compatible with Apple Home. If you have any questions, you can ask them in my [Telegram channel](t.me/drone_tales).
+Here you will find the firmware for a smart video doorbell compatible with Apple Home. If you have any questions, you can ask them in my [Telegram channel](https://t.me/drone_tales).
 
 **Components used**
 
@@ -16,7 +16,7 @@ Here you will find the firmware for a smart video doorbell compatible with Apple
 
 **Arduino IDE settings**
 
-- Board: ESP32C3 Dev BModule
+- Board: ESP32C3 Dev Module
 - ESP CDC On Boot: Enabled
 - CPU Frequency: 80MHz (WiFi)
 - Core Debug Level: None
