@@ -44,9 +44,10 @@ volatile bool SoundEnabled = true;
 
 // The doorbell signal processing task handle.
 TaskHandle_t DoorbellSignalTaskHandle = nullptr;
+// The doorbell MQTT processing task handle.
 TaskHandle_t DoorbellMqttTaskHandle = nullptr;
 
-// The WiFi client instalce.
+// The WiFi client instance.
 WiFiClient NetClient;
 
 /**************************************************************************************/
@@ -143,7 +144,7 @@ void DoorbellMqttTask(void* pvParameters)
         if (WiFi.status() != WL_CONNECTED)
             continue;
 
-        // MQTT client is disconnected by default. So first we have to conenct.
+        // MQTT client is disconnected by default. So first we have to connect.
         if (MqttClient.connect(MQTT_DOORBELL_CLIENT_ID, MQTT_USER_NAME, MQTT_PASSWORD))
         {
             // Make sure it is connected.
