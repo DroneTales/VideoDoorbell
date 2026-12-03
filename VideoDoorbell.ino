@@ -147,14 +147,10 @@ void DoorbellMqttTask(void* pvParameters)
         // MQTT client is disconnected by default. So first we have to connect.
         if (MqttClient.connect(MQTT_DOORBELL_CLIENT_ID, MQTT_USER_NAME, MQTT_PASSWORD))
         {
-            // Make sure it is connected.
-            if (MqttClient.connected())
-            {
-                // Now we can send a MQTT message about doorbell ring.
-                MqttClient.publish(MQTT_DOORBELL_TOPIC, MQTT_DOORBELL_MESSAGE);
-                // Close connection because we do not need it.
-                MqttClient.disconnect();
-            }
+            // Now we can send a MQTT message about doorbell ring.
+            MqttClient.publish(MQTT_DOORBELL_TOPIC, MQTT_DOORBELL_MESSAGE);
+            // Close connection because we do not need it.
+            MqttClient.disconnect();
         }
     }
 }
