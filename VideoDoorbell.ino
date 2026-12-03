@@ -40,7 +40,7 @@ constexpr uint32_t BELL_SIGNAL_DURATION = 250;
 
 // The doorbell sound enabling flag. True if the doorbell sound is enabled. False if
 // the doorbell sound is disabled.
-bool SoundEnabled = true;
+volatile bool SoundEnabled = true;
 
 // The doorbell signal processing task handle.
 TaskHandle_t DoorbellSignalTaskHandle = nullptr;
@@ -142,20 +142,19 @@ void DoorbellMqttTask(void* pvParameters)
         // Make sure we are connected to Wi-Fi network.
         if (WiFi.status() != WL_CONNECTED)
             continue;
-        
-        // Check the MQTT connection status as it may not connect by any reason.
-        bool Connected = MqttClient.connected();
-        // If not connected, try reconnect.
-        if (!Connected)
+
+        // MQTT client is disconnected by default. So first we have to conenct.
+        if (MqttClient.connect(MQTT_DOORBELL_CLIENT_ID, MQTT_USER_NAME, MQTT_PASSWORD))
         {
-            // Try to connect to MQTT broker.
-            if (MqttClient.connect(MQTT_DOORBELL_CLIENT_ID, MQTT_USER_NAME, MQTT_PASSWORD))
-                Connected = MqttClient.connected();
+            // Make sure it is connected.
+            if (MqttClient.connected())
+            {
+                // Now we can send a MQTT message about doorbell ring.
+                MqttClient.publish(MQTT_DOORBELL_TOPIC, MQTT_DOORBELL_MESSAGE);
+                // Close connection because we do not need it.
+                MqttClient.disconnect();
+            }
         }
-        // If connected (yes, we check it twice but that's OK.)
-        if (Connected)
-            // Now we can send a MQTT message about doorbell ring.
-            MqttClient.publish(MQTT_DOORBELL_TOPIC, MQTT_DOORBELL_MESSAGE);
     }
 }
 
@@ -230,11 +229,11 @@ void setup()
     new Characteristic::Name("Video Doorbell Sound Switch");
     new DoorbellSwitch();
 
-    // Create and start doorbell signal processing task.
-    xTaskCreate(DoorbellSignalTask, "Doorbell Signal Task", 1024, nullptr,
-        tskIDLE_PRIORITY, &DoorbellSignalTaskHandle);
+    // Create and start doorbell signal processing tasks.
+    xTaskCreate(DoorbellSignalTask, "Doorbell Signal Task", 2048, nullptr,
+        tskIDLE_PRIORITY + 1, &DoorbellSignalTaskHandle);
     xTaskCreate(DoorbellMqttTask, "Doorbell MQTT Task", 4096, nullptr,
-        tskIDLE_PRIORITY, &DoorbellMqttTaskHandle);
+        tskIDLE_PRIORITY + 1, &DoorbellMqttTaskHandle);
     
     // Attached the interrupt to the ring signal pin.
     attachInterrupt(BELL_BUTTON_PIN, RingInterrupt, CHANGE);
