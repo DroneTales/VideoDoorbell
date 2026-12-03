@@ -44,6 +44,7 @@ bool SoundEnabled = true;
 
 // The doorbell signal processing task handle.
 TaskHandle_t DoorbellSignalTaskHandle = nullptr;
+TaskHandle_t DoorbellMqttTaskHandle = nullptr;
 
 // The WiFi client instalce.
 WiFiClient NetClient;
@@ -115,14 +116,18 @@ void IRAM_ATTR RingInterrupt()
         uint32_t CurrentMillis = millis(); // We need this to be able to use unsigned values.
         // If pulse duration is correct then notify (resume) ring processing task.
         if ((CurrentMillis - LastMillis) >= BELL_BUTTON_SIGNAL_DURATION)
+        {
             // It is guaranteed that the task handle is valid because we attached interrupts
             // after task created and started.
+            // First notify MQTT task, then signal one.
+            xTaskNotifyFromISR(DoorbellMqttTaskHandle, 0, eNoAction, NULL);
             xTaskNotifyFromISR(DoorbellSignalTaskHandle, 0, eNoAction, NULL);
+        }
     }
 }
 
-// Doorbell signal processing task function.
-void DoorbellSignalTask(void* pvParameters)
+// Doorbell MQTT processing task function.
+void DoorbellMqttTask(void* pvParameters)
 {
     // Configure MQTT client.
     PubSubClient MqttClient(NetClient);
@@ -135,23 +140,31 @@ void DoorbellSignalTask(void* pvParameters)
 
         // Ring detected. Try to send MQTT message to notify HomeSpan about ring.
         // Make sure we are connected to Wi-Fi network.
-        if (WiFi.status() == WL_CONNECTED)
+        if (WiFi.status() != WL_CONNECTED)
+            continue;
+        
+        // Check the MQTT connection status as it may not connect by any reason.
+        bool Connected = MqttClient.connected();
+        // If not connected, try reconnect.
+        if (!Connected)
         {
-            // Connect to MQTT broker.
+            // Try to connect to MQTT broker.
             if (MqttClient.connect(MQTT_DOORBELL_CLIENT_ID, MQTT_USER_NAME, MQTT_PASSWORD))
-            {
-                // Check the MQTT connection status as it may not connect by any reason.
-                if (MqttClient.connected())
-                {
-                    // Now we can send a MQTT message about doorbell ring.
-                    MqttClient.publish(MQTT_DOORBELL_TOPIC, MQTT_DOORBELL_MESSAGE);
-                    // And disconnect from MQTT broker as we do not need to keep
-                    // connection active for so long time (I am sure, no one rings the
-                    // bell every single minute).
-                    MqttClient.disconnect();
-                }
-            }
+                Connected = MqttClient.connected();
         }
+        // If connected (yes, we check it twice but that's OK.)
+        if (Connected)
+            // Now we can send a MQTT message about doorbell ring.
+            MqttClient.publish(MQTT_DOORBELL_TOPIC, MQTT_DOORBELL_MESSAGE);
+    }
+}
+
+// Doorbell signal processing task function.
+void DoorbellSignalTask(void* pvParameters)
+{
+    while (true)
+    {
+        xTaskNotifyWait(0, 0, nullptr, portMAX_DELAY);
 
         // Once notification send and the doorbell sound is enabled we can
         // play the doorbell sound.
@@ -218,8 +231,10 @@ void setup()
     new DoorbellSwitch();
 
     // Create and start doorbell signal processing task.
-    xTaskCreate(DoorbellSignalTask, "Doorbell Signal Task", 4096, nullptr,
+    xTaskCreate(DoorbellSignalTask, "Doorbell Signal Task", 1024, nullptr,
         tskIDLE_PRIORITY, &DoorbellSignalTaskHandle);
+    xTaskCreate(DoorbellMqttTask, "Doorbell MQTT Task", 4096, nullptr,
+        tskIDLE_PRIORITY, &DoorbellMqttTaskHandle);
     
     // Attached the interrupt to the ring signal pin.
     attachInterrupt(BELL_BUTTON_PIN, RingInterrupt, CHANGE);
