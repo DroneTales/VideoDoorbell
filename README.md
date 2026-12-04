@@ -30,6 +30,44 @@ Here you will find the firmware for a smart video doorbell compatible with Apple
 - Zigbee Mode: Disabled
 - Programmer: Esptool
 
+## Configuring the firmware
+
+The MQTT broker settings (address, port, user name and password) are not part of the sketch. They are entered from the HomeSpan CLI and stored in the device's non-volatile memory.
+
+Upload the sketch, connect the device to a computer and open the Serial Monitor with the **115200** baud rate and the **Newline** line ending.
+
+On the first power-up the device starts the HomeSpan setup access point. Connect to the `HomeSpan-Setup` Wi-Fi network (password `homespan`) and open [http://192.168.4.1](http://192.168.4.1) to enter your home Wi-Fi credentials. Unless you create your own code on that page, the HomeKit pairing code is `83278456`.
+
+### Configuring MQTT
+
+Type `@M` in the Serial Monitor and answer the questions:
+
+```
+@M
+*** MQTT Configuration ***
+Press Enter to keep the current value.
+
+  Server IP [192.168.1.10]:
+  Port [1883]:
+  User name [mqttuser] (space to clear):
+  Password [s3cr3t] (space to clear):
+
+  Checking 192.168.1.10:1883... OK
+
+  Configuration saved. Restarting...
+```
+
+- The server address must be an IPv4 address; host names are not supported.
+- Press Enter to keep the current value.
+- Type a single space to clear the user name or password.
+- If the user name is empty, the password is cleared and not requested.
+- If the settings have not changed, the device prints `Nothing changed.` and keeps running.
+- If the connection check fails (the broker is unreachable or the device is not connected to Wi-Fi), the device asks `Save anyway? (y/N):` and saves the settings only when the answer is `y`.
+
+The device restarts after the configuration is saved and applies the new settings. To erase the stored settings and disable MQTT, type `@T`.
+
+The doorbell topic and the ring message are still set in the sketch. If you change them in HomeBridge (see below), update `MQTT_DOORBELL_TOPIC` and `MQTT_DOORBELL_MESSAGE` to match and upload the sketch again.
+
 ## Configuring HomeBridge
 
 In this part you will find detailed instructions for configuring HomeBridge to work with this device.
@@ -105,6 +143,6 @@ Now add the following line immediately after the *videoConfig* line:
 
 `"doorbell": true,`
 
-**Do not forget to specify the MQTT username and password created earlier in the firmware.**
+**Do not forget to configure the MQTT broker on the device (see [Configuring MQTT](#configuring-mqtt)).**
 
 DONE.
