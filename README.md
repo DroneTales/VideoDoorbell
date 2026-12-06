@@ -1,5 +1,11 @@
 # Video Doorbell for Apple Home
 
+![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)
+![Platform: ESP32-C3](https://img.shields.io/badge/platform-ESP32--C3-informational)
+![HomeSpan: 2.x](https://img.shields.io/badge/HomeSpan-2.x-success)
+![Protocol: MQTT](https://img.shields.io/badge/protocol-MQTT-informational)
+![HomeBridge: camera-ui](https://img.shields.io/badge/HomeBridge-camera--ui-success)
+
 Here you will find the firmware for a smart video doorbell compatible with Apple Home. If you have any questions, you can ask them in my [Telegram channel](https://t.me/drone_tales).
 
 **Components used**
