@@ -464,7 +464,8 @@ bool ReadMqttServerAddress(char* Server)
         Serial.printf("  Server IP [%s]: ", MqttSettings.Server);
         Serial.flush();
 
-        char Buf[MQTT_SETTING_MAX_LEN];
+        // The buffer must be cleared: readSerial() does not touch it on an empty line.
+        char Buf[MQTT_SETTING_MAX_LEN] = { 0 };
         Utils::readSerial(Buf, MQTT_SETTING_MAX_LEN - 1);
 
         // Trim spaces.
@@ -504,7 +505,8 @@ uint16_t ReadMqttServerPort()
         Serial.printf("  Port [%u]: ", (unsigned int)MqttSettings.Port);
         Serial.flush();
 
-        char Buf[MQTT_SETTING_MAX_LEN];
+        // The buffer must be cleared: readSerial() does not touch it on an empty line.
+        char Buf[MQTT_SETTING_MAX_LEN] = { 0 };
         Utils::readSerial(Buf, MQTT_SETTING_MAX_LEN - 1);
 
         char* Value = TrimSpaces(Buf);
@@ -533,7 +535,8 @@ void ReadMqttCredential(const char* const Title, const char* const Current, char
         Serial.printf("  %s [%s]: ", Title, Current);
     Serial.flush();
 
-    char Buf[MQTT_SETTING_MAX_LEN];
+    // The buffer must be cleared: readSerial() does not touch it on an empty line.
+    char Buf[MQTT_SETTING_MAX_LEN] = { 0 };
     Utils::readSerial(Buf, MQTT_SETTING_MAX_LEN - 1);
 
     // Empty input keeps the current value.
@@ -618,7 +621,8 @@ void ConfigCommandHandler(const char* Buf)
         Serial.print("\n  Save anyway? (y/N): ");
         Serial.flush();
 
-        char Answer[MQTT_SETTING_MAX_LEN];
+        // The buffer must be cleared: readSerial() does not touch it on an empty line.
+        char Answer[MQTT_SETTING_MAX_LEN] = {0};
         Utils::readSerial(Answer, MQTT_SETTING_MAX_LEN - 1);
 
         char* AnswerValue = TrimSpaces(Answer);
