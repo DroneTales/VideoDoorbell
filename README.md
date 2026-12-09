@@ -6,8 +6,9 @@
 ![OTA: enabled](https://img.shields.io/badge/OTA-enabled-success)
 ![Protocol: MQTT](https://img.shields.io/badge/protocol-MQTT-informational)
 ![HomeBridge: camera-ui](https://img.shields.io/badge/HomeBridge-camera--ui-success)
+![Python: 3.x](https://img.shields.io/badge/python-3.x-informational)
 
-Here you will find the firmware for a smart video doorbell compatible with Apple Home. If you have any questions, you can ask them in my [Telegram channel](https://t.me/drone_tales).
+Here you will find the firmware and setup guide for a DIY video doorbell compatible with Apple Home. It turns an inexpensive wireless doorbell into a HomeKit doorbell with an ESP32-C3 SuperMini and HomeSpan: the chime rings locally, HomeKit gets a doorbell notification, and the live video comes from any IP camera through HomeBridge CameraUI. The repository also includes CamControl, a small Python service that runs on the HomeBridge machine and turns IP camera motion and sound events into MQTT messages for CameraUI. Everything runs on your local network — no cloud services. Questions are welcome in my [Telegram channel](https://t.me/drone_tales).
 
 <img width="1280" height="640" alt="Video Doorbell for Apple Home" src=".github/social-preview.png" />
 
@@ -46,6 +47,19 @@ Here you will find the firmware for a smart video doorbell compatible with Apple
 3. [Apple Home: A Smart Doorbell, Cheap and Cheerful](https://youtu.be/UexestUQARw) — the doorbell build: receiver modification, ESP32-C3 wiring, flashing and HomeKit setup. Russian audio, English subtitles available.
 4. [Apple Home: A Video Doorbell from a Cheap Chinese Camera](https://youtu.be/CL_xYjn37BE) — the video doorbell with a cheap IP camera.
 5. [Adding Sound to Apple Home Cameras](https://youtube.com/shorts/5GIIGDH4DWg) — a short about adding sound to Apple Home cameras.
+
+## Features
+
+- Native Apple Home doorbell: a HomeKit notification on iPhone, iPad and Apple Watch when the button is pressed.
+- Live video from any IP camera supported by HomeBridge CameraUI.
+- The original chime keeps working locally and can be muted from the Home app.
+- The chime is played in a separate FreeRTOS task, so HomeSpan keeps polling while it sounds.
+- The chime state is stored in NVS and survives reboots.
+- The local chime keeps working even when Wi-Fi or HomeBridge is unavailable.
+- The ring is sent to CameraUI as an MQTT event (`doorcam/bell` → `RING`).
+- MQTT broker settings are entered from the HomeSpan CLI (`@M`), stored in NVS, checked against the broker before saving, and erased with `@T`.
+- OTA firmware updates over Wi-Fi with rollback; the default OTA password is `homespan-ota`.
+- CamControl turns IP camera motion and sound events into MQTT messages for CameraUI.
 
 ## Configuring the firmware
 
@@ -179,6 +193,86 @@ Now add the following line immediately after the *videoConfig* line:
 **Do not forget to configure the MQTT broker on the device (see [Configuring MQTT](#configuring-mqtt)).**
 
 DONE.
+
+## CamControl
+
+CamControl is a small Python service that runs on the HomeBridge machine (a Raspberry Pi in this setup). It connects to the cameras' own event streams over TCP and republishes motion and sound detection as MQTT messages, so HomeBridge CameraUI can show motion notifications and record clips in Apple Home. It is independent of the ESP32 doorbell: the firmware sends the doorbell event, CamControl sends the camera events.
+
+### How it works
+
+- One asyncio task per camera; the service connects to the camera's event port (3201 by default).
+- A line that exactly matches `EVENT: MOTION detect.` or `EVENT: SOUND detect.` starts an event.
+- The first event publishes `ON` to the camera's MQTT topic.
+- The reset timer is restarted by every new event; when the camera has been quiet for `reset_timeout_ms`, `OFF` is published.
+- The guard timer publishes `OFF` at `max_reset_timeout_ms` after the first event, even if events keep coming.
+- If the TCP connection drops, `OFF` is sent immediately and the service reconnects every 5 seconds.
+- Messages are published with QoS 0: when the broker is unreachable, they are dropped instead of queued.
+
+### Configuration
+
+All settings are in [`CamControl/settings.py`](CamControl/settings.py):
+
+- MQTT broker address, port, credentials and client ID;
+- `DEVICE_PORT` (default 3201), `READ_TIMEOUT` (60 s) and `RECONNECT_TIMEOUT` (5 s);
+- the exact event strings;
+- `DEVICES` — one entry per camera: `ip`, optional `port`, `mqtt_topic`, `reset_timeout_ms` and `max_reset_timeout_ms`.
+
+```python
+DEVICES = [
+    {
+        "ip": "192.168.1.100",
+        "port": 3201,
+        "mqtt_topic": "indoorcam/motion",
+        "reset_timeout_ms": 20000,       # 20 s
+        "max_reset_timeout_ms": 150000,  # 150 s
+    },
+]
+```
+
+The topics must match the MQTT motion topics configured for the cameras in HomeBridge CameraUI. The repository ships placeholders; the real broker credentials are entered in `settings.py` on the machine that runs the service and are not committed.
+
+### Running on a Raspberry Pi
+
+The service needs Python 3 and `paho-mqtt`; it was tested with Python 3.11 and paho-mqtt 2.1. The dependencies are listed in [`CamControl/requirements.txt`](CamControl/requirements.txt).
+
+```bash
+sudo mkdir -p /opt/camcontrol
+sudo cp -r CamControl/* /opt/camcontrol/
+cd /opt/camcontrol
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+nano settings.py
+```
+
+Create `/etc/systemd/system/camcontrol.service` (adjust `User` and `Group` if HomeBridge runs under a different account):
+
+```ini
+[Unit]
+Description=Camera Motion Detector
+After=network.target
+
+[Service]
+Type=simple
+User=homebridge
+Group=homebridge
+WorkingDirectory=/opt/camcontrol
+ExecStart=/opt/camcontrol/.venv/bin/python /opt/camcontrol/camcontrol.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then enable and start it:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now camcontrol
+journalctl -u camcontrol -f
+```
+
+The service must run on the same network as the cameras, and its MQTT settings must point to the same broker that HomeBridge uses.
 
 ## See also
 
