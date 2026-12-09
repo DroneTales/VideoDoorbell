@@ -39,6 +39,14 @@ Here you will find the firmware for a smart video doorbell compatible with Apple
 - Zigbee Mode: Disabled
 - Programmer: Esptool
 
+## Videos
+
+1. [Apple Home: Cheap Chinese Cameras — Installing HomeBridge](https://youtu.be/Dx2-p7UPayY) — installing HomeBridge for the camera part of the setup.
+2. [Apple Home: Building a DIY Surveillance System](https://youtu.be/r_2EdMq5mtc) — building the DIY camera surveillance system.
+3. [Apple Home: A Smart Doorbell, Cheap and Cheerful](https://youtu.be/UexestUQARw) — the doorbell build: receiver modification, ESP32-C3 wiring, flashing and HomeKit setup. Russian audio, English subtitles available.
+4. [Apple Home: A Video Doorbell from a Cheap Chinese Camera](https://youtu.be/CL_xYjn37BE) — the video doorbell with a cheap IP camera.
+5. [Adding Sound to Apple Home Cameras](https://youtube.com/shorts/5GIIGDH4DWg) — a short about adding sound to Apple Home cameras.
+
 ## Configuring the firmware
 
 The MQTT broker settings (address, port, user name and password) are not part of the sketch. They are entered from the HomeSpan CLI and stored in the device's non-volatile memory.
