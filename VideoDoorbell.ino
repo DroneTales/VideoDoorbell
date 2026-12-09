@@ -10,7 +10,7 @@
 //   - Flash Mode: QIO
 //   - Flash Size: 4MB (32Mb)
 //   - JTAG Adapter: Disabled
-//   - Partition Scheme: Huge APP (3MB No OTA/1MB SPIFFS)
+//   - Partition Scheme: No FS 4MB (2MB APP x2)
 //   - Upload Speed: 921600
 //   - Zigbee Mode: Disabled
 //   - Programmer: Esptool
@@ -20,7 +20,16 @@
 #include <HomeSpan.h>
 #include <Preferences.h>
 #include <PubSubClient.h>
+#include "SpanRollback.h"
 #include <WiFi.h>
+
+
+/**************************************************************************************/
+/*                                  Firmware version                                  */
+
+const char* const FIRMWARE_VERSION = "1.0.4.0";
+
+/**************************************************************************************/
 
 
 /**************************************************************************************/
@@ -191,8 +200,10 @@ void IRAM_ATTR RingInterrupt()
             // It is guaranteed that the task handle is valid because we attached interrupts
             // after task created and started.
             // First notify MQTT task, then signal one.
-            xTaskNotifyFromISR(DoorbellMqttTaskHandle, 0, eNoAction, NULL);
-            xTaskNotifyFromISR(DoorbellSignalTaskHandle, 0, eNoAction, NULL);
+            if (DoorbellMqttTaskHandle != nullptr)
+                xTaskNotifyFromISR(DoorbellMqttTaskHandle, 0, eNoAction, NULL);
+            if (DoorbellSignalTaskHandle != nullptr)
+                xTaskNotifyFromISR(DoorbellSignalTaskHandle, 0, eNoAction, NULL);
         }
     }
 }
@@ -672,6 +683,29 @@ void ResetCommandHandler(const char* Buf)
 
 
 /**************************************************************************************/
+/*                                OTA helper functions                                */
+
+bool IsOtaPending()
+{
+    const esp_partition_t* Running = esp_ota_get_running_partition();
+    esp_ota_img_states_t State;
+    return (Running != nullptr &&
+           esp_ota_get_state_partition(Running, &State) == ESP_OK &&
+           State == ESP_OTA_IMG_PENDING_VERIFY);
+}
+
+// Mark the OTA image as valid once HomeSpan reaches its first polling pass. By that
+// time the sketch has started and HomeSpan has completed its initialization; network
+// availability is not a criterion for a working firmware.
+void MarkOtaValid()
+{
+    homeSpan.markSketchOK();
+}
+
+/**************************************************************************************/
+
+
+/**************************************************************************************/
 /*                                 Arduino  functions                                 */
 
 // Arduino initialization routine.
@@ -700,6 +734,9 @@ void setup()
     homeSpan.setControlPin(CONTROL_PIN);
     homeSpan.setStatusPin(STATUS_LED_PIN);
     homeSpan.setPairingCode("83278456");
+    homeSpan.setSketchVersion(FIRMWARE_VERSION);
+    homeSpan.setPollingCallback(MarkOtaValid);
+    homeSpan.enableOTA();
     homeSpan.begin(Category::Bridges, "DroneTales Video Doorbell Bridge");
 
     // Add the MQTT configuration commands to the HomeSpan CLI.
@@ -719,7 +756,7 @@ void setup()
     new Characteristic::Manufacturer("DroneTales");
     new Characteristic::SerialNumber(Sn);
     new Characteristic::Model("DroneTales Video Doorbell");
-    new Characteristic::FirmwareRevision("1.0.3.0");
+    new Characteristic::FirmwareRevision(FIRMWARE_VERSION);
 
     // Configure doorbell switch.
     new SpanAccessory();
@@ -728,18 +765,38 @@ void setup()
     new Characteristic::Manufacturer("DroneTales");
     new Characteristic::SerialNumber(Sn);
     new Characteristic::Model("DroneTales Video Doorbell");
-    new Characteristic::FirmwareRevision("1.0.3.0");
+    new Characteristic::FirmwareRevision(FIRMWARE_VERSION);
     new Characteristic::Name("Video Doorbell Sound Switch");
     new DoorbellSwitch();
 
-    // Create and start doorbell signal processing tasks.
-    xTaskCreate(DoorbellSignalTask, "Doorbell Signal Task", 2048, nullptr,
-        tskIDLE_PRIORITY + 1, &DoorbellSignalTaskHandle);
-    xTaskCreate(DoorbellMqttTask, "Doorbell MQTT Task", 4096, nullptr,
-        tskIDLE_PRIORITY + 1, &DoorbellMqttTaskHandle);
+    // Create and start doorbell signal processing tasks. Store its result in
+    // separate variable so we can decide what to do next.
+    BaseType_t SignalRes = xTaskCreate(DoorbellSignalTask, "Doorbell Signal Task",
+        2048, nullptr, tskIDLE_PRIORITY + 1, &DoorbellSignalTaskHandle);
+    if (SignalRes != pdPASS)
+        Serial.println("Failed to create Doorbell Signal Task");
     
-    // Attached the interrupt to the ring signal pin.
-    attachInterrupt(BELL_BUTTON_PIN, RingInterrupt, CHANGE);
+    // Create and start doorbell MQTT processing tasks. Store its result in
+    // separate variable so we can decide what to do next.
+    BaseType_t MqttRes = xTaskCreate(DoorbellMqttTask, "Doorbell MQTT Task",
+        4096, nullptr, tskIDLE_PRIORITY + 1, &DoorbellMqttTaskHandle);
+    
+    // Now if at least one task failed and OTA is pending - reboot to
+    // rollback to working firmware.
+    if ((SignalRes != pdPASS || MqttRes != pdPASS) && IsOtaPending())
+        Reboot();
+
+    // If at least one task started then we can attach interrupts so something
+    // will work.
+    if (SignalRes == pdPASS || MqttRes == pdPASS)
+    {
+        attachInterrupt(BELL_BUTTON_PIN, RingInterrupt, CHANGE);
+        return;
+    }
+    
+    // If no one task started simple report error state and do nothing.
+    // We do not need to attach interrupt or something else.
+    Serial.println("No one doorbell task was started. The doorbell is malfunction.");
 }
 
 // Arduino main loop.

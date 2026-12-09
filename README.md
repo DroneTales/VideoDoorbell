@@ -3,6 +3,7 @@
 ![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Platform: ESP32-C3](https://img.shields.io/badge/platform-ESP32--C3-informational)
 ![HomeSpan: 2.x](https://img.shields.io/badge/HomeSpan-2.x-success)
+![OTA: enabled](https://img.shields.io/badge/OTA-enabled-success)
 ![Protocol: MQTT](https://img.shields.io/badge/protocol-MQTT-informational)
 ![HomeBridge: camera-ui](https://img.shields.io/badge/HomeBridge-camera--ui-success)
 
@@ -31,7 +32,7 @@ Here you will find the firmware for a smart video doorbell compatible with Apple
 - Flash Mode: QIO
 - Flash Size: 4MB (32Mb)
 - JTAG Adapter: Disabled
-- Partition Scheme: Huge APP (3MB No OTA/1MB SPIFFS)
+- Partition Scheme: No FS 4MB (2MB APP x2)
 - Upload Speed: 921600
 - Zigbee Mode: Disabled
 - Programmer: Esptool
@@ -73,6 +74,22 @@ Press Enter to keep the current value.
 The device restarts after the configuration is saved and applies the new settings. To erase the stored settings and disable MQTT, type `@T`.
 
 The doorbell topic and the ring message are still set in the sketch. If you change them in HomeBridge (see below), update `MQTT_DOORBELL_TOPIC` and `MQTT_DOORBELL_MESSAGE` to match and upload the sketch again.
+
+### OTA updates
+
+The sketch calls `homeSpan.enableOTA()` before `homeSpan.begin()`, so the device can be updated over Wi-Fi. It appears as a network port in the Arduino IDE (*Tools → Port*).
+
+The project uses the **No FS 4MB (2MB APP x2)** partition scheme: two application slots, so an OTA upload writes to the inactive slot while the current firmware keeps running.
+
+1. Make sure the device is connected to the same network as the computer, then select its network port in the Arduino IDE.
+2. Upload the sketch. On the first OTA upload the IDE asks for the OTA password: **`homespan-ota`**. It can be changed from the HomeSpan CLI with the `O` command, or from the sketch with `homeSpan.enableOTA("new-password")`.
+3. The device reboots into the new firmware. The firmware version is reported in the serial log and in Apple Home (`FirmwareRevision`).
+
+The first installation, and any change of the partition scheme, must be done over USB: OTA cannot rewrite the partition table.
+
+The sketch includes `SpanRollback.h` and marks the image valid after the first HomeSpan poll: by then the sketch has started and HomeSpan has completed its initial polling pass. If a new image crashes before that point, or the doorbell tasks cannot be created, the bootloader rolls back to the previous firmware on the next reboot. Wi-Fi availability is not a criterion — a network problem does not invalidate a working firmware. HomeSpan's safe-load check also rejects an OTA image that does not enable OTA, so keep `homeSpan.enableOTA()` in every build.
+
+Re-flashing over USB with *Erase All Flash Before Sketch Upload: Disabled* keeps the NVS partition: MQTT settings and HomeKit pairing survive. A full flash erase wipes them.
 
 ## Configuring HomeBridge
 
@@ -152,3 +169,9 @@ Now add the following line immediately after the *videoConfig* line:
 **Do not forget to configure the MQTT broker on the device (see [Configuring MQTT](#configuring-mqtt)).**
 
 DONE.
+
+## See also
+
+- [SimpleDoorbell](https://github.com/DroneTales/SimpleDoorbell) — the chime-only variant without a camera
+- [HomeSpan](https://github.com/HomeSpan/HomeSpan) — HomeKit implementation for ESP32
+- [Telegram channel](https://t.me/drone_tales)
