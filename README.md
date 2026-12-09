@@ -9,6 +9,8 @@
 
 Here you will find the firmware for a smart video doorbell compatible with Apple Home. If you have any questions, you can ask them in my [Telegram channel](https://t.me/drone_tales).
 
+<img width="1280" height="640" alt="Video Doorbell for Apple Home" src=".github/social-preview.png" />
+
 **Components used**
 
 - Wireless doorbell - 1 pc.
