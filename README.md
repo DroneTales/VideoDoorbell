@@ -101,11 +101,11 @@ The doorbell topic and the ring message are still set in the sketch. If you chan
 
 ### OTA updates
 
-The sketch calls `homeSpan.enableOTA()` before `homeSpan.begin()`, so the device can be updated over Wi-Fi. It appears as a network port in the Arduino IDE (*Tools → Port*).
+The sketch calls `homeSpan.enableOTA()` before `homeSpan.begin()`, so the device can be updated over Wi-Fi. It appears as a network port in the Arduino IDE (*Tools → Port*). The third argument of `homeSpan.begin()` is the host name base: the sketch passes `Doorbell`, so the device's mDNS/OTA name is `Doorbell-<device ID>.local` (the exact name is printed in the serial log as `HostName: …`). This is the name shown for its network port in the Arduino IDE; the display name in Apple Home stays `DroneTales Video Doorbell Bridge`.
 
 The project uses the **No FS 4MB (2MB APP x2)** partition scheme: two application slots, so an OTA upload writes to the inactive slot while the current firmware keeps running.
 
-1. Make sure the device is connected to the same network as the computer, then select its network port in the Arduino IDE.
+1. Make sure the device is connected to the same network as the computer, then select its network port in the Arduino IDE (for example, `Doorbell-<device ID>`).
 2. Upload the sketch. On the first OTA upload the IDE asks for the OTA password: **`homespan-ota`**. It can be changed from the HomeSpan CLI with the `O` command, or from the sketch with `homeSpan.enableOTA("new-password")`.
 3. The device reboots into the new firmware. The firmware version is reported in the serial log and in Apple Home (`FirmwareRevision`).
 
