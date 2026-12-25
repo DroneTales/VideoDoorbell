@@ -737,7 +737,7 @@ void setup()
     homeSpan.setSketchVersion(FIRMWARE_VERSION);
     homeSpan.setPollingCallback(MarkOtaValid);
     homeSpan.enableOTA();
-    homeSpan.begin(Category::Bridges, "DroneTales Video Doorbell Bridge");
+    homeSpan.begin(Category::Bridges, "DroneTales Video Doorbell Bridge", "Doorbell");
 
     // Add the MQTT configuration commands to the HomeSpan CLI.
     new SpanUserCommand('M', "configure the MQTT server", ConfigCommandHandler);
